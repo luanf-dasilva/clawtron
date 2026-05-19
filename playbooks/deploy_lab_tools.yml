@@ -5,9 +5,14 @@
   gather_facts: true
 
   vars:
-    installer_local_path: "../python_scripts/install_lab_tools.py"
+    dvwa_installer_local_path: "../python_scripts/install_dvwa.py"
+    openclaw_installer_local_path: "../python_scripts/install_openclaw.py"
+    metatron_installer_local_path: "../python_scripts/install_metatron.py"
     requirements_local_path: "../python_scripts/requirements.txt"
-    installer_remote_path: "/opt/install_lab_tools.py"
+
+    dvwa_installer_remote_path: "/opt/install_dvwa.py"
+    openclaw_installer_remote_path: "/opt/install_openclaw.py"
+    metatron_installer_remote_path: "/opt/install_metatron.py"
     requirements_remote_path: "/opt/requirements.txt"
 
     install_dvwa: false
@@ -30,13 +35,32 @@
         group: root
         mode: "0755"
 
-    - name: Copy installer script to target
+    - name: Copy DVWA installer script to target
       ansible.builtin.copy:
-        src: "{{ installer_local_path }}"
-        dest: "{{ installer_remote_path }}"
+        src: "{{ dvwa_installer_local_path }}"
+        dest: "{{ dvwa_installer_remote_path }}"
         owner: root
         group: root
         mode: "0755"
+      when: install_dvwa or install_all
+
+    - name: Copy OpenClaw installer script to target
+      ansible.builtin.copy:
+        src: "{{ openclaw_installer_local_path }}"
+        dest: "{{ openclaw_installer_remote_path }}"
+        owner: root
+        group: root
+        mode: "0755"
+      when: install_openclaw or install_all
+
+    - name: Copy Metatron installer script to target
+      ansible.builtin.copy:
+        src: "{{ metatron_installer_local_path }}"
+        dest: "{{ metatron_installer_remote_path }}"
+        owner: root
+        group: root
+        mode: "0755"
+      when: install_metatron or install_all
 
     - name: Copy requirements file to target
       ansible.builtin.copy:
@@ -46,32 +70,38 @@
         group: root
         mode: "0644"
 
-    - name: Build installer argument list
-      ansible.builtin.set_fact:
-        installer_args: >-
-          {{
-            []
-            + (['--all'] if install_all else [])
-            + (['--dvwa'] if install_dvwa else [])
-            + (['--openclaw'] if install_openclaw else [])
-            + (['--metatron'] if install_metatron else [])
-            + (['--metatron-repo', metatron_repo] if install_metatron and metatron_repo | length > 0 else [])
-          }}
-
-    - name: Print installer args
-      ansible.builtin.debug:
-        msg: "Installer args: {{ installer_args }}"
-
-    - name: Show installer command
-      ansible.builtin.debug:
-        msg: "python3 {{ installer_remote_path }} {{ installer_args | join(' ') }}"
-
-    - name: Run installer
+    - name: Run DVWA installer
       ansible.builtin.command:
-        argv: "{{ ['python3', installer_remote_path] + installer_args }}"
-      register: install_result
+        argv: ["python3", dvwa_installer_remote_path]
+      register: dvwa_install_result
       changed_when: true
+      when: install_dvwa or install_all
 
-    - name: Show installer output
+    - name: Show DVWA installer output
       ansible.builtin.debug:
-        var: install_result.stdout_lines
+        var: dvwa_install_result.stdout_lines
+      when: install_dvwa or install_all
+
+    - name: Run OpenClaw installer
+      ansible.builtin.command:
+        argv: ["python3", openclaw_installer_remote_path]
+      register: openclaw_install_result
+      changed_when: true
+      when: install_openclaw or install_all
+
+    - name: Show OpenClaw installer output
+      ansible.builtin.debug:
+        var: openclaw_install_result.stdout_lines
+      when: install_openclaw or install_all
+
+    - name: Run Metatron installer
+      ansible.builtin.command:
+        argv: ["python3", metatron_installer_remote_path]
+      register: metatron_install_result
+      changed_when: true
+      when: install_metatron or install_all
+
+    - name: Show Metatron installer output
+      ansible.builtin.debug:
+        var: metatron_install_result.stdout_lines
+      when: install_metatron or install_all
