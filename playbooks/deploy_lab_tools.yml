@@ -23,6 +23,17 @@
     metatron_repo: ""
 
   tasks:
+    - name: Write a marker for the local review and deployment demo
+      ansible.builtin.copy:
+        content: "ECE553 local review and deployment demo\n"
+        dest: /tmp/ece553-clawtron-review-demo.txt
+        mode: "0644"
+      when:
+        - run_local_review_demo | default(false) | bool
+        - inventory_hostname in groups.get('target', [])
+      tags:
+        - local_review_demo
+
     - name: Print variables
       ansible.builtin.debug:
         msg: "Variables: all: {{ install_all }}, dvwa: {{ install_dvwa }}, openclaw: {{ install_openclaw }}, metatron: {{ install_metatron }}, metatron_repo: {{ metatron_repo }}"
