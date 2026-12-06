@@ -71,6 +71,43 @@ the model pull can take substantial time. The existing playbook reports the
 install commands as changed each time. Re-run `./lab.sh sync` after editing the
 local scripts before invoking Ansible again.
 
+## Check VM compatibility
+
+From the QEMU host, after the controller has been synced and SSH host keys have
+been accepted, run:
+
+```sh
+./lab.sh check
+./lab.sh check --json > compatibility-report.json
+```
+
+The check connects to the controller using the lab key and known-hosts file,
+then uses the controller's actual Ansible inventory to reach the two expected
+VMs. It checks the inventory roles and private addresses, Ansible syntax,
+whether the copied deployment files match this workspace, guest platform and
+prerequisites, and selected service and application health signals. The DVWA
+check reads the users-table row count; the METATRON check authenticates to its
+database with the application's existing settings. It does not print database
+credentials, change guest configuration, install software, run a scan, or
+contact external package or model servers. Ansible creates temporary files on
+managed guests and the controller during normal execution.
+
+`runtime_ready` in JSON means the listed checks for the existing lab passed;
+it does not verify the whole application, model inference, an automated scan,
+or that a new deployment will succeed. Installation network reachability is
+reported separately: a missing default route is a warning, and a route alone
+does not prove that downloads will work. A version warning compares the
+controller with all Python-dependent `ansible-core` versions in the sibling
+reviewer's lockfile, if available. Verify the actual installed reviewer version
+and exercise the same scenarios with the controller's version before deploying.
+
+Exit status is 0 when all required runtime checks pass, 1 when a check fails,
+and 2 when a required check cannot be verified. Warnings, including the expected
+offline warning in isolated mode, do not change a successful status. JSON
+contains the same results plus non-secret guest facts and file hashes, making it
+suitable as one input to a future review or deployment gate. The script requires
+Python 3.11 or newer on the QEMU host and controller.
+
 ## Initialize DVWA and enter isolated mode
 
 From a separate host terminal, create a local tunnel through the controller:

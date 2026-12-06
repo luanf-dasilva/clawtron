@@ -4,7 +4,7 @@ cd "$(dirname "$(readlink -f "$0")")"
 state="$PWD/state"
 key="$state/lab_ed25519"
 ssh_opts=(-i "$key" -o IdentitiesOnly=yes -o UserKnownHostsFile="$state/known_hosts" -o StrictHostKeyChecking=accept-new)
-usage() { echo "Usage: $0 prepare /absolute/path/to/ubuntu-cloudimg.img | start online|isolated | sync | stop | status"; }
+usage() { echo "Usage: $0 prepare /absolute/path/to/ubuntu-cloudimg.img | start online|isolated | sync | check [--json] | stop | status"; }
 node_ip() { case "$1" in controller) echo 10;; target) echo 20;; tester) echo 30;; esac; }
 prepare() {
   local image="${1:-}"
@@ -119,6 +119,7 @@ sync_lab() {
 }
 case "${1:-}" in
  prepare) shift; prepare "$@";; start) shift; start "$@";; stop) stop;; sync) sync_lab;;
+ check) shift; exec python3 "$PWD/check_compatibility.py" "$@";;
  status) for node in controller target tester; do if [[ -f "$state/$node.pid" ]] && kill -0 "$(cat "$state/$node.pid")" 2>/dev/null; then echo "$node running"; else echo "$node stopped"; fi; done;;
  *) usage; exit 1;;
 esac
