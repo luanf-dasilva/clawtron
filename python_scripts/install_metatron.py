@@ -300,7 +300,7 @@ def install_metatron():
     if not venv_dir.exists():
         run(["python3", "-m", "venv", str(venv_dir)])
 
-    pip = "pip3"
+    pip = venv_dir / "bin" / "pip"
 
     run([str(pip), "install", "--upgrade", "pip", "setuptools", "wheel"])
 

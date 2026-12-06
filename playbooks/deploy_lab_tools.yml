@@ -72,7 +72,7 @@
 
     - name: Run DVWA installer
       ansible.builtin.command:
-        argv: ["python3", dvwa_installer_remote_path]
+        argv: ["python3", "{{ dvwa_installer_remote_path }}"]
       register: dvwa_install_result
       changed_when: true
       when: install_dvwa or install_all
@@ -84,7 +84,7 @@
 
     - name: Run OpenClaw installer
       ansible.builtin.command:
-        argv: ["python3", openclaw_installer_remote_path]
+        argv: ["python3", "{{ openclaw_installer_remote_path }}"]
       register: openclaw_install_result
       changed_when: true
       when: install_openclaw or install_all
@@ -96,7 +96,7 @@
 
     - name: Run Metatron installer
       ansible.builtin.command:
-        argv: ["python3", metatron_installer_remote_path]
+        argv: ["python3", "{{ metatron_installer_remote_path }}"]
       register: metatron_install_result
       changed_when: true
       when: install_metatron or install_all

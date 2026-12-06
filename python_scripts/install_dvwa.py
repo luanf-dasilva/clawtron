@@ -198,16 +198,28 @@ def install_dvwa():
     if config_sample.exists() and not config_file.exists():
         shutil.copy(config_sample, config_file)
 
-    db_password = secrets.token_urlsafe(18)
+    # Reuse the password on subsequent runs so the application and database
+    # stay in sync. Do not print it or put it in command-line arguments.
+    password_file = OPT_ROOT / "dvwa-db-password"
+    if password_file.exists():
+        db_password = password_file.read_text().strip()
+        if len(db_password) != 48 or any(c not in "0123456789abcdef" for c in db_password):
+            raise RuntimeError(f"Invalid password file: {password_file}")
+    else:
+        db_password = secrets.token_hex(24)
+        fd = os.open(password_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as password_out:
+            password_out.write(db_password + "\n")
 
     sql = f"""
 CREATE DATABASE IF NOT EXISTS dvwa;
 CREATE USER IF NOT EXISTS 'dvwa'@'localhost' IDENTIFIED BY '{db_password}';
+ALTER USER 'dvwa'@'localhost' IDENTIFIED BY '{db_password}';
 GRANT ALL PRIVILEGES ON dvwa.* TO 'dvwa'@'localhost';
 FLUSH PRIVILEGES;
 """
 
-    run(["mysql", "-u", "root", "-e", sql])
+    subprocess.run(["mysql", "-u", "root"], input=sql, text=True, check=True)
 
     if config_file.exists():
         text = config_file.read_text(errors="ignore")
@@ -217,10 +229,14 @@ FLUSH PRIVILEGES;
             "$_DVWA[ 'db_user' ] = 'dvwa';"
         )
 
-        text = text.replace(
-            "$_DVWA[ 'db_password' ] = 'p@ssw0rd';",
-            f"$_DVWA[ 'db_password' ] = '{db_password}';"
+        import re
+        text, count = re.subn(
+            r"(\$_DVWA\[\s*'db_password'\s*\]\s*=\s*)[^;\n]*;",
+            lambda match: match.group(1) + "'" + db_password + "';",
+            text,
         )
+        if count != 1:
+            raise RuntimeError("Could not locate exactly one DVWA database password setting")
 
         text = text.replace(
             "$_DVWA[ 'db_database' ] = 'dvwa';",
@@ -251,7 +267,7 @@ FLUSH PRIVILEGES;
     print("    Then click: Create / Reset Database")
     print(f"    Config: {config_file}")
     print(f"    DB user: dvwa")
-    print(f"    DB password: {db_password}")
+    print(f"    DB password stored in root-only file: {password_file}")
 
 
 def main():
