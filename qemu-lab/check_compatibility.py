@@ -22,7 +22,7 @@ import tomllib
 
 SOURCE_FILES = ('playbooks/deploy_lab_tools.yml', 'python_scripts/install_dvwa.py',
                 'python_scripts/install_metatron.py', 'python_scripts/install_openclaw.py',
-                'python_scripts/requirements.txt')
+                'python_scripts/requirements.txt', 'qemu-lab/inventory.ini')
 
 # This program is sent to the managed guests through Ansible. It runs only
 # status, metadata, localhost HTTP, and database SELECT operations.
@@ -137,7 +137,7 @@ def controller_report():
         return report
     report['controller']['source_sha256'] = {}
     for rel in SOURCE_FILES:
-        source = project / rel
+        source = project / ('inventory.ini' if rel == 'qemu-lab/inventory.ini' else rel)
         report['controller']['source_sha256'][rel] = hashlib.sha256(source.read_bytes()).hexdigest() if source.is_file() else None
     playbook = project / 'playbooks/deploy_lab_tools.yml'
     if playbook.is_file():

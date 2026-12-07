@@ -61,9 +61,23 @@ ssh -i ~/lab-keys/id_ed25519 lab@192.168.56.20 'cloud-init status --wait'
 ssh -i ~/lab-keys/id_ed25519 lab@192.168.56.30 'cloud-init status --wait'
 cd ~/clawtron
 ansible -i inventory.ini all -m ping
-ansible-playbook -i inventory.ini playbooks/deploy_lab_tools.yml -l target -e install_dvwa=true
-ansible-playbook -i inventory.ini playbooks/deploy_lab_tools.yml -l tester -e install_metatron=true
+ansible-playbook -i inventory.ini playbooks/deploy_lab_tools.yml -e install_dvwa=true
+ansible-playbook -i inventory.ini playbooks/deploy_lab_tools.yml -e install_metatron=true
 ```
+
+The playbook targets `target`, `tester`, and `openclaw` in separate plays.
+DVWA can run only on `target` members, METATRON only on `tester`, and OpenClaw
+only on `openclaw`; `--limit` can narrow that scope further. The supplied
+`openclaw` group is empty, so configure an explicit host before installing it.
+An initial validation play includes inventory hosts but delegates only
+assertions to the controller; it does not install anything on those hosts. The
+assertion runs with normal tag selection, though an operator can explicitly
+skip `always` or otherwise bypass playbook checks; enforce deployment policy
+separately rather than treating this assertion as an authorization boundary.
+`install_all=true` selects each installer on its own group; an empty group has
+no matching hosts and causes preflight to fail when that installer is selected.
+The check also fails if `--limit` excludes every host for a selected installer.
+Take care not to place the same machine in multiple groups unintentionally.
 
 These installers download and execute software as root. Inspect the scripts
 and upstream dependencies before use. They are not fully idempotent or pinned;

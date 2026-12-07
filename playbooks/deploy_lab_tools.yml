@@ -1,26 +1,37 @@
 ---
-- name: Deploy lab tool installer
-  hosts: all
+- name: Validate host groups for selected installers
+  hosts: all:localhost
+  gather_facts: false
+  become: false
+
+  tasks:
+    - name: Require hosts for every selected installer
+      ansible.builtin.assert:
+        that:
+          - >-
+            not (install_dvwa | default(false) | bool or install_all | default(false) | bool)
+            or (groups.get('target', []) | intersect(ansible_play_hosts_all) | length > 0)
+          - >-
+            not (install_metatron | default(false) | bool or install_all | default(false) | bool)
+            or (groups.get('tester', []) | intersect(ansible_play_hosts_all) | length > 0)
+          - >-
+            not (install_openclaw | default(false) | bool or install_all | default(false) | bool)
+            or (groups.get('openclaw', []) | intersect(ansible_play_hosts_all) | length > 0)
+        fail_msg: "A selected installer has no host in its designated group within the current limit."
+      delegate_to: localhost
+      tags:
+        - always
+
+- name: Deploy DVWA to application targets
+  hosts: target
   become: true
-  gather_facts: true
+  gather_facts: false
 
   vars:
     dvwa_installer_local_path: "../python_scripts/install_dvwa.py"
-    openclaw_installer_local_path: "../python_scripts/install_openclaw.py"
-    metatron_installer_local_path: "../python_scripts/install_metatron.py"
-    requirements_local_path: "../python_scripts/requirements.txt"
-
     dvwa_installer_remote_path: "/opt/install_dvwa.py"
-    openclaw_installer_remote_path: "/opt/install_openclaw.py"
-    metatron_installer_remote_path: "/opt/install_metatron.py"
+    requirements_local_path: "../python_scripts/requirements.txt"
     requirements_remote_path: "/opt/requirements.txt"
-
-    install_dvwa: false
-    install_openclaw: false
-    install_metatron: false
-    install_all: false
-
-    metatron_repo: ""
 
   tasks:
     - name: Write a marker for the local review and deployment demo
@@ -34,17 +45,14 @@
       tags:
         - local_review_demo
 
-    - name: Print variables
-      ansible.builtin.debug:
-        msg: "Variables: all: {{ install_all }}, dvwa: {{ install_dvwa }}, openclaw: {{ install_openclaw }}, metatron: {{ install_metatron }}, metatron_repo: {{ metatron_repo }}"
-
-    - name: Ensure /opt exists
+    - name: Ensure /opt exists for DVWA installation
       ansible.builtin.file:
         path: /opt
         state: directory
         owner: root
         group: root
         mode: "0755"
+      when: install_dvwa | default(false) | bool or install_all | default(false) | bool
 
     - name: Copy DVWA installer script to target
       ansible.builtin.copy:
@@ -53,66 +61,127 @@
         owner: root
         group: root
         mode: "0755"
-      when: install_dvwa or install_all
+      when: install_dvwa | default(false) | bool or install_all | default(false) | bool
 
-    - name: Copy OpenClaw installer script to target
-      ansible.builtin.copy:
-        src: "{{ openclaw_installer_local_path }}"
-        dest: "{{ openclaw_installer_remote_path }}"
-        owner: root
-        group: root
-        mode: "0755"
-      when: install_openclaw or install_all
-
-    - name: Copy Metatron installer script to target
-      ansible.builtin.copy:
-        src: "{{ metatron_installer_local_path }}"
-        dest: "{{ metatron_installer_remote_path }}"
-        owner: root
-        group: root
-        mode: "0755"
-      when: install_metatron or install_all
-
-    - name: Copy requirements file to target
+    - name: Copy requirements file to DVWA target
       ansible.builtin.copy:
         src: "{{ requirements_local_path }}"
         dest: "{{ requirements_remote_path }}"
         owner: root
         group: root
         mode: "0644"
+      when: install_dvwa | default(false) | bool or install_all | default(false) | bool
 
     - name: Run DVWA installer
       ansible.builtin.command:
         argv: ["python3", "{{ dvwa_installer_remote_path }}"]
       register: dvwa_install_result
       changed_when: true
-      when: install_dvwa or install_all
+      when: install_dvwa | default(false) | bool or install_all | default(false) | bool
 
     - name: Show DVWA installer output
       ansible.builtin.debug:
         var: dvwa_install_result.stdout_lines
-      when: install_dvwa or install_all
+      when: install_dvwa | default(false) | bool or install_all | default(false) | bool
+
+- name: Deploy METATRON to tester hosts
+  hosts: tester
+  become: true
+  gather_facts: false
+
+  vars:
+    metatron_installer_local_path: "../python_scripts/install_metatron.py"
+    metatron_installer_remote_path: "/opt/install_metatron.py"
+    requirements_local_path: "../python_scripts/requirements.txt"
+    requirements_remote_path: "/opt/requirements.txt"
+
+  tasks:
+    - name: Ensure /opt exists for METATRON installation
+      ansible.builtin.file:
+        path: /opt
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      when: install_metatron | default(false) | bool or install_all | default(false) | bool
+
+    - name: Copy METATRON installer script to tester
+      ansible.builtin.copy:
+        src: "{{ metatron_installer_local_path }}"
+        dest: "{{ metatron_installer_remote_path }}"
+        owner: root
+        group: root
+        mode: "0755"
+      when: install_metatron | default(false) | bool or install_all | default(false) | bool
+
+    - name: Copy requirements file to tester
+      ansible.builtin.copy:
+        src: "{{ requirements_local_path }}"
+        dest: "{{ requirements_remote_path }}"
+        owner: root
+        group: root
+        mode: "0644"
+      when: install_metatron | default(false) | bool or install_all | default(false) | bool
+
+    - name: Run METATRON installer
+      ansible.builtin.command:
+        argv: ["python3", "{{ metatron_installer_remote_path }}"]
+      register: metatron_install_result
+      changed_when: true
+      when: install_metatron | default(false) | bool or install_all | default(false) | bool
+
+    - name: Show METATRON installer output
+      ansible.builtin.debug:
+        var: metatron_install_result.stdout_lines
+      when: install_metatron | default(false) | bool or install_all | default(false) | bool
+
+- name: Deploy OpenClaw to designated hosts
+  hosts: openclaw
+  become: true
+  gather_facts: false
+
+  vars:
+    openclaw_installer_local_path: "../python_scripts/install_openclaw.py"
+    openclaw_installer_remote_path: "/opt/install_openclaw.py"
+    requirements_local_path: "../python_scripts/requirements.txt"
+    requirements_remote_path: "/opt/requirements.txt"
+
+  tasks:
+    - name: Ensure /opt exists for OpenClaw installation
+      ansible.builtin.file:
+        path: /opt
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      when: install_openclaw | default(false) | bool or install_all | default(false) | bool
+
+    - name: Copy OpenClaw installer script to designated host
+      ansible.builtin.copy:
+        src: "{{ openclaw_installer_local_path }}"
+        dest: "{{ openclaw_installer_remote_path }}"
+        owner: root
+        group: root
+        mode: "0755"
+      when: install_openclaw | default(false) | bool or install_all | default(false) | bool
+
+    - name: Copy requirements file to OpenClaw host
+      ansible.builtin.copy:
+        src: "{{ requirements_local_path }}"
+        dest: "{{ requirements_remote_path }}"
+        owner: root
+        group: root
+        mode: "0644"
+      when: install_openclaw | default(false) | bool or install_all | default(false) | bool
 
     - name: Run OpenClaw installer
       ansible.builtin.command:
         argv: ["python3", "{{ openclaw_installer_remote_path }}"]
       register: openclaw_install_result
       changed_when: true
-      when: install_openclaw or install_all
+      when: install_openclaw | default(false) | bool or install_all | default(false) | bool
 
     - name: Show OpenClaw installer output
       ansible.builtin.debug:
         var: openclaw_install_result.stdout_lines
-      when: install_openclaw or install_all
-
-    - name: Run Metatron installer
-      ansible.builtin.command:
-        argv: ["python3", "{{ metatron_installer_remote_path }}"]
-      register: metatron_install_result
-      changed_when: true
-      when: install_metatron or install_all
-
-    - name: Show Metatron installer output
-      ansible.builtin.debug:
-        var: metatron_install_result.stdout_lines
-      when: install_metatron or install_all
+      when: install_openclaw | default(false) | bool or install_all | default(false) | bool
