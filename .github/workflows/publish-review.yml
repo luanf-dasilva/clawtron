@@ -19,6 +19,7 @@ jobs:
           repository: ${{ vars.REVIEWER_TOOL_REPOSITORY }}
           ref: ${{ vars.REVIEWER_TOOL_REF }}
           path: reviewer-tool
+          token: ${{ secrets.REVIEWER_TOOL_READ_TOKEN || github.token }}
           persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@v5
