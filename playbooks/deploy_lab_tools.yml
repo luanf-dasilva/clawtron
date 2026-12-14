@@ -36,8 +36,8 @@
   tasks:
     - name: Write a marker for the local review and deployment demo
       ansible.builtin.copy:
-        content: "ECE553 local review and deployment demo\n"
-        dest: /tmp/ece553-clawtron-review-demo.txt
+        content: "ECE553 reviewed deployment demonstration v3\n"
+        dest: /tmp/ece553-clawtron-review-demo-v3.txt
         mode: "0644"
       when:
         - run_local_review_demo | default(false) | bool
