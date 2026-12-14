@@ -1,5 +1,4 @@
-# Template for the *playbook repository*, not the reviewer repository.
-# Pin REVIEWER_TOOL_REF to a trusted, immutable commit before enabling.
+# Enable only after Azure identities, storage and the local pre-push hook are ready.
 name: Publish locally generated review
 on:
   push:
@@ -9,24 +8,19 @@ permissions:
   id-token: write
 jobs:
   publish:
-    # Stay inactive until Azure identities and repository variables are ready.
     if: ${{ vars.REVIEWER_DELIVERY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Check out trusted reviewer tooling
+      - name: Check out the pushed commit
         uses: actions/checkout@v4
         with:
-          repository: ${{ vars.REVIEWER_TOOL_REPOSITORY }}
-          ref: ${{ vars.REVIEWER_TOOL_REF }}
-          path: reviewer-tool
-          token: ${{ secrets.REVIEWER_TOOL_READ_TOKEN || github.token }}
           persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install the reviewer and Azure support
-        run: python -m pip install ./reviewer-tool -r reviewer-tool/requirements-azure.txt
+      - name: Install Azure support
+        run: python -m pip install 'azure-identity>=1.17,<2' 'azure-storage-blob>=12.19,<13'
       - name: Sign in to Azure with OIDC
         uses: azure/login@v2
         with:
@@ -37,4 +31,4 @@ jobs:
         env:
           REVIEW_AZURE_ACCOUNT_URL: ${{ vars.REVIEW_AZURE_ACCOUNT_URL }}
           REVIEW_AZURE_CONTAINER_PREFIX: ${{ vars.REVIEW_AZURE_CONTAINER_PREFIX }}
-        run: python -m playbook_reviewer.delivery publish --repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA"
+        run: python .github/scripts/publish_review.py
